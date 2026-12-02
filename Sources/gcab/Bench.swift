@@ -84,7 +84,7 @@ func percentile(_ sorted: [Double], _ p: Double) -> Double {
   return sorted[index]
 }
 
-func writeJSON<T: Encodable>(_ value: T, to path: String) throws {
+func writeJSON<T: Encodable>(_ value: T, to path: String, quiet: Bool = false) throws {
   let encoder = JSONEncoder()
   encoder.outputFormatting = [.prettyPrinted, .sortedKeys]
   encoder.keyEncodingStrategy = .convertToSnakeCase
@@ -92,7 +92,7 @@ func writeJSON<T: Encodable>(_ value: T, to path: String) throws {
   try FileManager.default.createDirectory(
     at: url.deletingLastPathComponent(), withIntermediateDirectories: true)
   try encoder.encode(value).write(to: url)
-  print("Wrote \(url.path)")
+  if !quiet { print("Wrote \(url.path)") }
 }
 
 extension Duration {

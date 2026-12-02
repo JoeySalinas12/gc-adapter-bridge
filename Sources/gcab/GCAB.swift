@@ -10,6 +10,7 @@ struct GCAB: AsyncParsableCommand {
     version: "0.0.1",
     subcommands: [
       Info.self, Probe.self, Record.self, Dump.self, Run.self, Rumble.self, Check.self, Bench.self,
+      Keytest.self,
     ],
     defaultSubcommand: Info.self
   )
