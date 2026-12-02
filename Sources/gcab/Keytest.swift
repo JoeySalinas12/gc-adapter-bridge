@@ -30,6 +30,20 @@ final class KeytestState: Sendable {
   }
 }
 
+/// Step results shared between the step runner and the main run loop. A class rather than
+/// a captured local `Mutex`, which Swift 6.1 (CI) refuses to send across isolation.
+final class StepLog: Sendable {
+  private let results = Mutex<[Keytest.StepResult]>([])
+  /// Appends and returns everything so far.
+  func append(_ result: Keytest.StepResult) -> [Keytest.StepResult] {
+    results.withLock {
+      $0.append(result)
+      return $0
+    }
+  }
+  var all: [Keytest.StepResult] { results.withLock { $0 } }
+}
+
 /// Only posts while the keytest window is focused, so keys never land in another app.
 struct WindowGatedPoster: KeyEventPoster {
   let state: KeytestState
@@ -148,7 +162,7 @@ struct Keytest: AsyncParsableCommand {
     var key: KeyCode
   }
 
-  struct StepResult: Codable {
+  struct StepResult: Codable, Sendable {
     var name: String
     var key: Int
     var result: String
@@ -211,7 +225,7 @@ struct Keytest: AsyncParsableCommand {
     }
     guard !steps.isEmpty else { throw ValidationError("--only matched no steps") }
     let state = KeytestState()
-    let results = Mutex<[StepResult]>([])
+    let results = StepLog()
     let port = self.port
     let timeout = self.timeout
     let json = self.json
@@ -245,10 +259,7 @@ struct Keytest: AsyncParsableCommand {
           print(
             "[\(index + 1)/\(steps.count)] \(step.label): \(result.result == "pass" ? "✅" : "❌") \(result.detail)"
           )
-          let soFar = results.withLock { results in
-            results.append(result)
-            return results
-          }
+          let soFar = results.append(result)
           if let json {
             try? writeJSON(
               Self.summarize(soFar, mapping: mapping, port: port, total: steps.count), to: json,
@@ -259,7 +270,7 @@ struct Keytest: AsyncParsableCommand {
         await engine.stop()
         await sink.releaseAll()
         onMainRunLoop {
-          let all = results.withLock { $0 }
+          let all = results.all
           let passed = all.filter { $0.result == "pass" }.count
           ui.show("Done: \(passed) of \(steps.count) passed", "Results are in Terminal.")
           NSApp.stop(nil)
@@ -275,7 +286,7 @@ struct Keytest: AsyncParsableCommand {
     }
 
     let summary = Self.summarize(
-      results.withLock { $0 }, mapping: mapping, port: port, total: steps.count)
+      results.all, mapping: mapping, port: port, total: steps.count)
     print("\nResult: \(summary.passed)/\(summary.total) passed")
     if let json { try writeJSON(summary, to: json) }
     if summary.failed > 0 { throw ExitCode(1) }
