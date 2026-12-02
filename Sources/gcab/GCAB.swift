@@ -1,13 +1,14 @@
 import ArgumentParser
+import BridgeEngine
 import GCAdapterHID
 
 @main
-struct GCAB: ParsableCommand {
+struct GCAB: AsyncParsableCommand {
   static let configuration = CommandConfiguration(
     commandName: "gcab",
     abstract: "GameCube adapter bridge command-line tool.",
     version: "0.0.1",
-    subcommands: [Info.self, Probe.self, Record.self, Dump.self],
+    subcommands: [Info.self, Probe.self, Record.self, Dump.self, Run.self],
     defaultSubcommand: Info.self
   )
 }
