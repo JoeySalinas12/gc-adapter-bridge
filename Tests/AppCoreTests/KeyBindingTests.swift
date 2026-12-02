@@ -46,7 +46,7 @@ import Testing
     let labels = KeyBindingSlot.all.map(\.label)
     #expect(Set(labels).count == labels.count)
     #expect(KeyNames.name(for: Key.x) == "X")
-    #expect(KeyNames.name(for: Key.returnKey) == "Return")
+    #expect(KeyNames.name(for: Key.return) == "Return")
     #expect(KeyNames.name(for: Key.upArrow) == "↑")
     #expect(KeyNames.name(for: 999) == "Key 999")
   }

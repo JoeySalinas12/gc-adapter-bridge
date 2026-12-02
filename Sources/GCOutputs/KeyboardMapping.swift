@@ -22,7 +22,7 @@ public enum Key {
   public static let l: KeyCode = 37
   public static let j: KeyCode = 38
   public static let k: KeyCode = 40
-  public static let returnKey: KeyCode = 36
+  public static let `return`: KeyCode = 36
   public static let space: KeyCode = 49
   public static let leftArrow: KeyCode = 123
   public static let rightArrow: KeyCode = 124
@@ -137,7 +137,7 @@ public struct KeyboardMapping: Codable, Hashable, Sendable {
   public static let `default` = KeyboardMapping(
     name: "default",
     buttons: [
-      .a: Key.x, .b: Key.z, .x: Key.c, .y: Key.s, .z: Key.d, .start: Key.returnKey,
+      .a: Key.x, .b: Key.z, .x: Key.c, .y: Key.s, .z: Key.d, .start: Key.return,
       .l: Key.q, .r: Key.w, .dUp: Key.t, .dDown: Key.g, .dLeft: Key.f, .dRight: Key.h,
     ],
     mainStick: StickMapping(

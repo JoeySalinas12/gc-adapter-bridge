@@ -10,7 +10,7 @@ typealias K = KeyCode
     let mapping = KeyboardMapping.default
     #expect(Set(mapping.buttons.keys) == Set(ButtonName.allCases))
     #expect(mapping.buttons[.a] == Key.x)
-    #expect(mapping.buttons[.start] == Key.returnKey)
+    #expect(mapping.buttons[.start] == Key.return)
     #expect(mapping.mainStick?.up == Key.upArrow)
     #expect(mapping.mainStick?.mode == .eightWay)
     #expect(mapping.cStick?.mode == .fourWay)
@@ -46,7 +46,7 @@ typealias K = KeyCode
 
   @Test mutating func mapsButtonsToKeys() {
     #expect(
-      mapper.keys(for: state(buttons: [.a, .start, .dLeft])) == [Key.x, Key.returnKey, Key.f])
+      mapper.keys(for: state(buttons: [.a, .start, .dLeft])) == [Key.x, Key.return, Key.f])
     #expect(mapper.keys(for: state()).isEmpty)
   }
 

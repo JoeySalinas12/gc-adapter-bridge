@@ -49,7 +49,7 @@ func up(_ key: KeyCode) -> FakePoster.Event { .init(key: key, down: false) }
     await sink.update(1, state(buttons: [.start, .z], stick: SIMD2(1, 0)))
     poster.clear()
     await sink.portDisconnected(1)
-    #expect(Set(poster.events) == Set([up(Key.returnKey), up(Key.d), up(Key.rightArrow)]))
+    #expect(Set(poster.events) == Set([up(Key.return), up(Key.d), up(Key.rightArrow)]))
     #expect(await sink.heldKeys.isEmpty)
     // Nothing left to release afterwards.
     poster.clear()
