@@ -77,6 +77,12 @@ hardened runtime. `make app-run` builds and opens the real app. Local builds are
 hoc, so macOS treats each rebuild as a new app for Accessibility: re-allow it after
 rebuilding if keyboard mode stops.
 
+Hands-on check (2026-12-02, port 1, no gray cable): live input in the menu; adapter
+unplug/replug recovered (detached → attached in 8 s, no restart); keyboard mode from the app
+typed into TextEdit and turned itself on once Accessibility was allowed; sleep/wake released
+keys before sleep and restored keyboard mode on wake; launch at login brought the app back
+after a restart with the adapter attached and keyboard mode on.
+
 ## Coverage targets
 
 Enforced by `scripts/coverage.sh`:
