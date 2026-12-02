@@ -17,7 +17,7 @@ packages:
 settings:
   base:
     SWIFT_VERSION: "6.0"
-    MARKETING_VERSION: "0.6.0"
+    MARKETING_VERSION: "0.1.0"
     CURRENT_PROJECT_VERSION: "1"
 targets:
   GCAdapterBridge:
@@ -35,6 +35,8 @@ targets:
       properties:
         CFBundleDisplayName: GameCube Adapter Bridge
         CFBundleName: GCAdapterBridge
+        CFBundleShortVersionString: $(MARKETING_VERSION)
+        CFBundleVersion: $(CURRENT_PROJECT_VERSION)
         LSUIElement: true
         LSApplicationCategoryType: public.app-category.utilities
         NSHumanReadableCopyright: ""
@@ -58,7 +60,14 @@ targets:
         GENERATE_INFOPLIST_FILE: NO
         COMBINE_HIDPI_IMAGES: YES
       configs:
+        # Releases are signed with Developer ID (scripts/release.sh); --dry-run overrides
+        # this with an ad hoc signature.
+        Release:
+          CODE_SIGN_IDENTITY: Developer ID Application
+          DEVELOPMENT_TEAM: 9V2999T4R5
         Release-Entitled:
+          CODE_SIGN_IDENTITY: Developer ID Application
+          DEVELOPMENT_TEAM: 9V2999T4R5
           CODE_SIGN_ENTITLEMENTS: App/GCAdapterBridge-Entitled.entitlements
 schemes:
   GCAdapterBridge:

@@ -39,5 +39,5 @@ Testing strategy: docs/TESTING.md.
   real PID is registered.
 
 ## Commands
-make build | build-entitled | test | lint | format | coverage | ci | hw-test | check | bench | app | app-smoke | app-run
+make build | build-entitled | test | lint | format | coverage | ci | hw-test | check | bench | app | app-smoke | app-run | release | release-dry-run
 swift run gcab probe | dump | record | run | rumble | check | bench | keytest | gc-probe

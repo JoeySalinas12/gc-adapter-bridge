@@ -2,7 +2,7 @@
 SWIFT_FORMAT ?= swift format
 SOURCES      := Package.swift Sources Tests App/Sources
 
-.PHONY: build build-entitled test coverage lint format hw-test check bench ci app app-smoke app-run
+.PHONY: build build-entitled test coverage lint format hw-test check bench ci app app-smoke app-run release release-dry-run
 
 build:
 	swift build -Xswiftc -warnings-as-errors
@@ -62,3 +62,12 @@ app-smoke: app
 # Launches the built app normally (menu bar only, no Dock icon).
 app-run: app
 	open $(APP)
+
+# Signed, notarized app and DMG (needs the Developer ID certificate and the "gcab-notary"
+# keychain profile; see PLAN.md Phase 7). Checks land in results/release-checks.txt.
+release:
+	scripts/release.sh
+
+# Same pipeline, ad hoc signed and not notarized: no credentials needed.
+release-dry-run:
+	scripts/release.sh --dry-run
