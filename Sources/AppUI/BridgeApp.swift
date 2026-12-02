@@ -5,12 +5,13 @@ import GCAdapterHID
 import SwiftUI
 import os
 
-/// Owns the one `AppModel` for the running app and reacts to sleep/wake.
+/// Starts the app's one `AppModel` and reacts to sleep/wake.
+///
+/// SwiftUI creates its own instance of this delegate, so the model is static: the delegate
+/// and the views must share one model (and one engine), not one each.
 @MainActor
 final class AppController: NSObject, NSApplicationDelegate {
-  static let shared = AppController()
-
-  let model = AppModel(
+  static let model = AppModel(
     engine: BridgeEngine(transport: IOKitAdapterTransport()), environment: .system,
     store: UserDefaultsSettingsStore())
   private let logger = Logger(subsystem: logSubsystem, category: "app")
@@ -26,7 +27,7 @@ final class AppController: NSObject, NSApplicationDelegate {
       forName: NSWorkspace.willSleepNotification, object: nil, queue: .main
     ) { _ in
       MainActor.assumeIsolated {
-        let model = AppController.shared.model
+        let model = AppController.model
         Task { await model.prepareForSleep() }
       }
     }
@@ -34,17 +35,17 @@ final class AppController: NSObject, NSApplicationDelegate {
       forName: NSWorkspace.didWakeNotification, object: nil, queue: .main
     ) { _ in
       MainActor.assumeIsolated {
-        let model = AppController.shared.model
+        let model = AppController.model
         Task { await model.didWake() }
       }
     }
     Task {
       do {
-        try await model.start()
+        try await Self.model.start()
       } catch {
         logger.error("Engine failed to start: \(String(describing: error), privacy: .public)")
       }
-      model.startPolling(every: Self.idlePoll)
+      Self.model.startPolling(every: Self.idlePoll)
     }
   }
 
@@ -52,7 +53,7 @@ final class AppController: NSObject, NSApplicationDelegate {
     logger.notice("Quitting")
     // Release keys and turn rumble off before the process exits.
     let done = DispatchSemaphore(value: 0)
-    let model = self.model
+    let model = Self.model
     Task.detached {
       await model.stop()
       done.signal()
@@ -73,14 +74,14 @@ public struct GCAdapterBridgeApp: App {
 
   public var body: some Scene {
     MenuBarExtra {
-      MenuContent(model: AppController.shared.model)
+      MenuContent(model: AppController.model)
     } label: {
-      MenuBarIcon(model: AppController.shared.model)
+      MenuBarIcon(model: AppController.model)
     }
     .menuBarExtraStyle(.window)
 
     Settings {
-      SettingsView(model: AppController.shared.model)
+      SettingsView(model: AppController.model)
     }
   }
 }
