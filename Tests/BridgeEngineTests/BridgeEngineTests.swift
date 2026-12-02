@@ -230,6 +230,23 @@ func reportBytes(p1Status: UInt8 = 0x10, buttons: UInt8 = 0) -> [UInt8] {
     #expect(await new.lifecycle.last == .disconnected(1))
   }
 
+  /// Regression: a sink swap must not interleave with a report still being delivered.
+  @Test func sinkSwapWaitsForInFlightDelivery() async throws {
+    let slow = SlowSink()
+    let new = RecordingSink()
+    let transport = FakeTransport(
+      script: [.attach, .report(reportBytes(buttons: 0x01))], finishAfterScript: false)
+    let engine = BridgeEngine(transport: transport, sinks: [slow])
+    try await engine.start()
+    // Wait until delivery to the slow sink has started, then swap mid-delivery.
+    while await slow.started == false { try await Task.sleep(for: .milliseconds(1)) }
+    await engine.setSinks([new])
+    let calls = await new.calls
+    #expect(calls.first == .connected(1, .wired))
+    #expect(calls.count == 2)
+    await engine.stop()
+  }
+
   @Test func stopIsIdempotentAndStartTwiceIsHarmless() async throws {
     let transport = FakeTransport(script: [.attach], finishAfterScript: false)
     let engine = BridgeEngine(transport: transport)
@@ -238,6 +255,19 @@ func reportBytes(p1Status: UInt8 = 0x10, buttons: UInt8 = 0) -> [UInt8] {
     await engine.stop()
     await engine.stop()
     #expect(transport.isStopped)
+  }
+}
+
+/// Sink that suspends for 50 ms on every call.
+actor SlowSink: OutputSink {
+  private(set) var started = false
+  func portConnected(_ port: Int, _ type: ConnectionType) async {
+    started = true
+    try? await Task.sleep(for: .milliseconds(50))
+  }
+  func portDisconnected(_ port: Int) async {}
+  func update(_ port: Int, _ state: PortState) async {
+    try? await Task.sleep(for: .milliseconds(50))
   }
 }
 

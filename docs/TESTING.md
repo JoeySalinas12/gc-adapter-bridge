@@ -19,7 +19,8 @@
 make ci         # lint + build (warnings as errors) + test
 make coverage   # tests with coverage, then per-target thresholds
 make hw-test    # HardwareTests with GCAB_HARDWARE=1 (adapter plugged in)
-make check      # interactive hardware check on port 1
+make check      # interactive hardware check on port 1 (CHECK_FLAGS=--skip-rumble without gray plug)
+make bench      # 10 s latency / report-rate benchmark → results/bench.json
 ```
 
 ## Fixture format (`Tests/Fixtures/*.jsonl`)
@@ -48,7 +49,10 @@ Enforced by `scripts/coverage.sh`:
 
 ## Hardware check (`gcab check`)
 
-An interactive, scripted test:
+An interactive, scripted test of 15 steps: A, B, X, Y, Start, Z, D-Up, D-Down, D-Left,
+D-Right, R (full click), L (full click), main stick circle, C-stick circle, rumble. It waits
+for Enter before step 1 (`--no-wait` to skip) and lets the controller settle between steps.
+`--skip-rumble` marks the rumble step as skipped instead of asking. Example output:
 
 ```
 $ gcab check --port 1 --json results/check-p1.json

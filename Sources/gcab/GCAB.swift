@@ -8,7 +8,9 @@ struct GCAB: AsyncParsableCommand {
     commandName: "gcab",
     abstract: "GameCube adapter bridge command-line tool.",
     version: "0.0.1",
-    subcommands: [Info.self, Probe.self, Record.self, Dump.self, Run.self],
+    subcommands: [
+      Info.self, Probe.self, Record.self, Dump.self, Run.self, Rumble.self, Check.self, Bench.self,
+    ],
     defaultSubcommand: Info.self
   )
 }

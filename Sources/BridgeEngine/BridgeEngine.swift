@@ -27,6 +27,10 @@ public actor BridgeEngine {
   private var consumer: Task<Void, Never>?
   private var started = false
   private var stopped = false
+  /// FIFO lock so a report's delivery to every sink, a sink swap and a stop never
+  /// interleave at suspension points (actor reentrancy).
+  private var busy = false
+  private var waiters: [CheckedContinuation<Void, Never>] = []
 
   private static let portCount = AdapterIdentity.portCount
   private static let maxErrors = 50
@@ -67,7 +71,9 @@ public actor BridgeEngine {
       try? await transport.setRumble(Array(repeating: false, count: Self.portCount))
     }
     rumble = Array(repeating: false, count: Self.portCount)
+    await acquire()
     await disconnectAllPorts()
+    release()
     await transport.stop()
     await consumer?.value
   }
@@ -88,6 +94,8 @@ public actor BridgeEngine {
   /// Replaces the output sinks. Old sinks are told every connected port went away and new
   /// sinks are told about every connected port and its current state.
   public func setSinks(_ newSinks: [any OutputSink]) async {
+    await acquire()
+    defer { release() }
     await disconnectAllPorts(keepingState: true)
     sinks = newSinks
     for (index, state) in portStates.enumerated() where state.connection != .none {
@@ -100,6 +108,8 @@ public actor BridgeEngine {
 
   /// Handles one transport event. Normally called by the engine's own consumer task.
   public func process(_ event: TransportEvent) async {
+    await acquire()
+    defer { release() }
     switch event {
     case .attached:
       if isAdapterAttached { await detach() }
@@ -117,11 +127,11 @@ public actor BridgeEngine {
         record("Bad report: \(error)")
         return
       }
-      reportsProcessed += 1
       for portEvent in tracker.process(report) {
         await deliver(portEvent)
       }
       portStates = tracker.states
+      reportsProcessed += 1
       latencyObserver?(ContinuousClock.now - receivedAt)
     }
   }
@@ -171,6 +181,23 @@ public actor BridgeEngine {
     guard !keepingState else { return }
     tracker = PortTracker(settings: tracker.settings)
     portStates = tracker.states
+  }
+
+  private func acquire() async {
+    if busy {
+      await withCheckedContinuation { waiters.append($0) }
+    } else {
+      busy = true
+    }
+  }
+
+  /// Hands the lock to the next waiter (it stays held) or frees it.
+  private func release() {
+    if waiters.isEmpty {
+      busy = false
+    } else {
+      waiters.removeFirst().resume()
+    }
   }
 
   private func record(_ message: String) {

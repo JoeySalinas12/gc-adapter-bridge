@@ -20,6 +20,8 @@ struct Run: AsyncParsableCommand {
   var seconds: Double?
 
   func run() async throws {
+    // Line-buffer stdout so events show up immediately even when piped.
+    setvbuf(stdout, nil, _IOLBF, 0)
     let transport = IOKitAdapterTransport()
     let sinks: [any OutputSink] =
       switch sink {
@@ -27,7 +29,6 @@ struct Run: AsyncParsableCommand {
       case .none: []
       }
     let engine = BridgeEngine(transport: transport, sinks: sinks)
-    let watcher = TransportWatcher()
     try await engine.start()
     print(timestamp(), "Engine started; waiting for the adapter (Ctrl-C to quit)")
     let signals = SignalStopper(engine: engine)
@@ -40,12 +41,8 @@ struct Run: AsyncParsableCommand {
     let errors = await engine.errors
     print(timestamp(), "Stopped. Reports processed: \(await engine.reportsProcessed)")
     for error in errors { print("  error: \(error)") }
-    _ = watcher
   }
 }
-
-/// Placeholder kept for symmetry with future status output.
-struct TransportWatcher {}
 
 func timestamp() -> String {
   let formatter = DateFormatter()

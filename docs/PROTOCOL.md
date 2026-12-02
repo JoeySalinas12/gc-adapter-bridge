@@ -77,6 +77,17 @@ Verified 2026-12-02 with `gcab probe`, `record` and `dump` (Phase 2).
 - Hotplug: the status byte switches between `0x10` and `0x00` within one report of
   plugging and unplugging a controller; other ports are unaffected.
 
+### Transport (Phase 4)
+
+- `IOKitAdapterTransport` (IOHIDManager on a dispatch queue) sees the adapter attach and
+  receives the first report about 8–20 ms after the start command; no re-send has been needed.
+- Unplugging and replugging the adapter during `gcab run` recovers without a restart
+  (detach → attach → first report 8 ms later).
+- `gcab bench` (10 s, NullSink): 62.5 Hz, interval p99 16.3 ms; processing latency
+  p50 101 µs, p99 217 µs, max 542 µs.
+- Rumble output reports (`0x11 …`) return `kIOReturnSuccess` without the gray plug;
+  whether the motor actually spins is untested (no gray cable).
+
 ### Fixtures (`Tests/Fixtures/`)
 
 | File | What was done |

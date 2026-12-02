@@ -26,6 +26,11 @@ Testing strategy: docs/TESTING.md.
 - `scripts/coverage.sh` handles both SwiftPM layouts (one `*PackageTests.xctest`, or one
   `.xctest` bundle per test target).
 
+- Hardware tests and `gcab check` need the adapter attached; check `ioreg -r -c IOUSBHostDevice
+  -l | grep WUP-028` first (a sleeping dock makes it vanish). Pipe-safe logs:
+  `log show --last 5m --predicate 'subsystem == "GCAdapterBridge"'` (notice level).
+- No gray power plug on the dev setup: run `make check CHECK_FLAGS=--skip-rumble`.
+
 ## Commands
-make build | test | lint | format | coverage | ci | hw-test | check | app-smoke
+make build | test | lint | format | coverage | ci | hw-test | check | bench | app-smoke
 swift run gcab probe | dump | record | run | rumble | check | bench | keytest | gc-probe

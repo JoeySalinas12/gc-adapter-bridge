@@ -2,7 +2,7 @@
 SWIFT_FORMAT ?= swift format
 SOURCES      := Package.swift Sources Tests
 
-.PHONY: build test coverage lint format hw-test check ci
+.PHONY: build test coverage lint format hw-test check bench ci
 
 build:
 	swift build -Xswiftc -warnings-as-errors
@@ -23,8 +23,13 @@ format:
 hw-test:
 	GCAB_HARDWARE=1 swift test --filter HardwareTests
 
+# Add CHECK_FLAGS=--skip-rumble when the gray power plug is not connected.
 check:
 	@mkdir -p results
-	swift run gcab check --port 1 --json results/check-p1.json
+	swift run gcab check --port 1 --json results/check-p1.json $(CHECK_FLAGS)
+
+bench:
+	@mkdir -p results
+	swift run gcab bench --seconds 10 --json results/bench.json
 
 ci: lint build test
