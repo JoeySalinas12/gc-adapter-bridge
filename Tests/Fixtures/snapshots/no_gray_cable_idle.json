@@ -1,0 +1,4 @@
+[
+{"t_ms": 0.0, "event": "connected", "port": 1, "type": "wired"},
+{"t_ms": 0.0, "event": "changed", "port": 1, "buttons": "-", "stick": [0.0000, 0.0000], "c": [0.0000, 0.0000], "l": 0.0000, "r": 0.0000}
+]

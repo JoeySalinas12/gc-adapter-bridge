@@ -1,0 +1,16 @@
+[
+{"t_ms": 0.0, "event": "connected", "port": 1, "type": "wired"},
+{"t_ms": 0.0, "event": "changed", "port": 1, "buttons": "-", "stick": [0.0000, 0.0000], "c": [0.0000, 0.0000], "l": 0.0000, "r": 0.0000},
+{"t_ms": 4719.8, "event": "disconnected", "port": 1},
+{"t_ms": 8847.6, "event": "connected", "port": 2, "type": "wired"},
+{"t_ms": 8847.6, "event": "changed", "port": 2, "buttons": "-", "stick": [0.0000, 0.0000], "c": [0.0000, 0.0000], "l": 0.0000, "r": 0.0000},
+{"t_ms": 11631.4, "event": "disconnected", "port": 2},
+{"t_ms": 15359.1, "event": "connected", "port": 3, "type": "wired"},
+{"t_ms": 15359.1, "event": "changed", "port": 3, "buttons": "-", "stick": [0.0000, 0.0000], "c": [0.0000, 0.0000], "l": 0.0000, "r": 0.0000},
+{"t_ms": 19071.1, "event": "disconnected", "port": 3},
+{"t_ms": 22975.0, "event": "connected", "port": 4, "type": "wired"},
+{"t_ms": 22975.0, "event": "changed", "port": 4, "buttons": "-", "stick": [0.0000, 0.0000], "c": [0.0000, 0.0000], "l": 0.0000, "r": 0.0000},
+{"t_ms": 26910.7, "event": "disconnected", "port": 4},
+{"t_ms": 32190.5, "event": "connected", "port": 1, "type": "wired"},
+{"t_ms": 32190.5, "event": "changed", "port": 1, "buttons": "-", "stick": [0.0000, 0.0000], "c": [0.0000, 0.0000], "l": 0.0000, "r": 0.0000}
+]
