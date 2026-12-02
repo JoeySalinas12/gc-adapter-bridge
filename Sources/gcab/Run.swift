@@ -10,11 +10,17 @@ struct Run: AsyncParsableCommand {
     abstract: "Run the bridge engine against the adapter and print events.")
 
   enum SinkChoice: String, ExpressibleByArgument, CaseIterable {
-    case log, none
+    case log, keyboard, none
   }
 
-  @Option(help: "Output sink: log (print events) or none.")
+  @Option(help: "Output sink: log (print events), keyboard (post key events) or none.")
   var sink: SinkChoice = .log
+
+  @Option(help: "Keyboard profile for --sink keyboard: 'default' or a profile JSON path.")
+  var profile = "default"
+
+  @Option(help: "Ports that drive the keyboard, comma-separated.")
+  var ports = "1"
 
   @Option(help: "Stop after this many seconds (default: run until Ctrl-C).")
   var seconds: Double?
@@ -23,11 +29,30 @@ struct Run: AsyncParsableCommand {
     // Line-buffer stdout so events show up immediately even when piped.
     setvbuf(stdout, nil, _IOLBF, 0)
     let transport = IOKitAdapterTransport()
-    let sinks: [any OutputSink] =
-      switch sink {
-      case .log: [LoggingSink { print(timestamp(), $0) }]
-      case .none: []
+    let sinks: [any OutputSink]
+    switch sink {
+    case .log:
+      sinks = [LoggingSink { print(timestamp(), $0) }]
+    case .none:
+      sinks = []
+    case .keyboard:
+      guard AccessibilityPermission.isTrusted(prompt: true) else {
+        print("Keyboard mode needs Accessibility for the app that launched gcab (see keytest).")
+        throw ExitCode(3)
       }
+      let mapping =
+        profile == "default"
+        ? KeyboardMapping.default
+        : try JSONDecoder().decode(
+          KeyboardMapping.self, from: Data(contentsOf: URL(fileURLWithPath: profile)))
+      let portList = ports.split(separator: ",").compactMap { Int($0) }
+      sinks = [
+        KeyboardSink(
+          mappings: Dictionary(uniqueKeysWithValues: portList.map { ($0, mapping) }),
+          poster: CGEventKeyPoster())
+      ]
+      print("Keyboard mode: profile '\(mapping.name)' on port(s) \(portList). Ctrl-C to stop.")
+    }
     let engine = BridgeEngine(transport: transport, sinks: sinks)
     try await engine.start()
     print(timestamp(), "Engine started; waiting for the adapter (Ctrl-C to quit)")
