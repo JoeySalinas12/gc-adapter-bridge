@@ -13,6 +13,8 @@ let package = Package(
     .library(name: "GCAdapterHID", targets: ["GCAdapterHID"]),
     .library(name: "GCOutputs", targets: ["GCOutputs"]),
     .library(name: "BridgeEngine", targets: ["BridgeEngine"]),
+    .library(name: "AppCore", targets: ["AppCore"]),
+    .library(name: "AppUI", targets: ["AppUI"]),
     .executable(name: "gcab", targets: ["gcab"]),
   ],
   dependencies: [
@@ -31,6 +33,14 @@ let package = Package(
       dependencies: ["GCAdapterCore", "GCAdapterHID", "GCOutputs"],
       swiftSettings: strictSettings
     ),
+    // Menu-bar app logic: observable model, settings, smoke test. No SwiftUI.
+    .target(
+      name: "AppCore",
+      dependencies: ["BridgeEngine", "GCAdapterCore", "GCAdapterHID", "GCOutputs"],
+      swiftSettings: strictSettings
+    ),
+    // Menu-bar app SwiftUI views and scene. The Xcode project in App/ only adds @main.
+    .target(name: "AppUI", dependencies: ["AppCore"], swiftSettings: strictSettings),
     // Command-line tool.
     .executableTarget(
       name: "gcab",
@@ -53,6 +63,11 @@ let package = Package(
     .testTarget(
       name: "BridgeEngineTests",
       dependencies: ["BridgeEngine", "GCAdapterCore", "GCAdapterHID", "GCOutputs"],
+      swiftSettings: strictSettings
+    ),
+    .testTarget(
+      name: "AppCoreTests",
+      dependencies: ["AppCore", "BridgeEngine", "GCAdapterCore", "GCAdapterHID", "GCOutputs"],
       swiftSettings: strictSettings
     ),
     // Skipped unless GCAB_HARDWARE=1.

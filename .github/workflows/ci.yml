@@ -18,3 +18,7 @@ jobs:
         run: make ci
       - name: Coverage
         run: make coverage
+      - name: App smoke test
+        run: |
+          brew install xcodegen
+          make app-smoke

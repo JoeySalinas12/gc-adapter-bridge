@@ -24,6 +24,7 @@ THRESHOLDS=(
   "GCOutputs:90"
   "GCAdapterHID:0"
   "BridgeEngine:0"
+  "AppCore:0"
 )
 
 status=0

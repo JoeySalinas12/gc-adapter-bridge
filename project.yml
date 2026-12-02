@@ -1,0 +1,71 @@
+# XcodeGen spec for the menu-bar app. Generate with `xcodegen generate` (or `make app`).
+# The app target only holds the entry point; everything else lives in the Swift package
+# (AppUI, AppCore and the libraries below them), so `make ci` builds and tests it.
+name: GCAdapterBridge
+options:
+  deploymentTarget:
+    macOS: "15.0"
+  createIntermediateGroups: true
+configs:
+  Debug: debug
+  Release: release
+  # Phase 8 only: adds the HID virtual device entitlement. Never use it elsewhere.
+  Release-Entitled: release
+packages:
+  GCAdapterBridgePackage:
+    path: .
+settings:
+  base:
+    SWIFT_VERSION: "6.0"
+    MARKETING_VERSION: "0.6.0"
+    CURRENT_PROJECT_VERSION: "1"
+targets:
+  GCAdapterBridge:
+    type: application
+    platform: macOS
+    sources:
+      - App/Sources
+    dependencies:
+      - package: GCAdapterBridgePackage
+        product: AppUI
+      - package: GCAdapterBridgePackage
+        product: AppCore
+    info:
+      path: App/Info.plist
+      properties:
+        CFBundleDisplayName: GameCube Adapter Bridge
+        CFBundleName: GCAdapterBridge
+        LSUIElement: true
+        LSApplicationCategoryType: public.app-category.utilities
+        NSHumanReadableCopyright: ""
+    entitlements:
+      path: App/GCAdapterBridge.entitlements
+      properties:
+        com.apple.security.device.usb: true
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: io.github.joeysalinas12.GCAdapterBridge
+        PRODUCT_NAME: GCAdapterBridge
+        ENABLE_HARDENED_RUNTIME: YES
+        # Xcode drops the runtime flag for ad hoc signatures; ask for it explicitly.
+        OTHER_CODE_SIGN_FLAGS: "--options=runtime"
+        # One self-contained binary, so library validation has nothing extra to check.
+        ENABLE_DEBUG_DYLIB: NO
+        # Local builds are signed ad hoc; Phase 7 sets the Developer ID identity.
+        CODE_SIGN_STYLE: Manual
+        CODE_SIGN_IDENTITY: "-"
+        DEVELOPMENT_TEAM: ""
+        GENERATE_INFOPLIST_FILE: NO
+        COMBINE_HIDPI_IMAGES: YES
+      configs:
+        Release-Entitled:
+          CODE_SIGN_ENTITLEMENTS: App/GCAdapterBridge-Entitled.entitlements
+schemes:
+  GCAdapterBridge:
+    build:
+      targets:
+        GCAdapterBridge: all
+    run:
+      config: Debug
+    archive:
+      config: Release

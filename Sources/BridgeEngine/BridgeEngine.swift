@@ -7,10 +7,36 @@ public enum BridgeEngineError: Error, Equatable, Sendable {
   case invalidPort(Int)
 }
 
+/// Everything a UI needs to draw the engine's state, taken in one actor hop.
+public struct EngineSnapshot: Sendable, Equatable {
+  public var isAdapterAttached: Bool
+  public var hasRumblePower: Bool
+  public var ports: [PortState]
+  public var rumble: [Bool]
+  public var reportsProcessed: Int
+  public var lastError: String?
+
+  public init(
+    isAdapterAttached: Bool = false, hasRumblePower: Bool = false,
+    ports: [PortState] = Array(repeating: PortState(), count: AdapterIdentity.portCount),
+    rumble: [Bool] = Array(repeating: false, count: AdapterIdentity.portCount),
+    reportsProcessed: Int = 0, lastError: String? = nil
+  ) {
+    self.isAdapterAttached = isAdapterAttached
+    self.hasRumblePower = hasRumblePower
+    self.ports = ports
+    self.rumble = rumble
+    self.reportsProcessed = reportsProcessed
+    self.lastError = lastError
+  }
+}
+
 /// Wires transport → parser → tracker → sinks and owns the adapter's lifecycle.
 /// Survives the adapter being unplugged and replugged.
 public actor BridgeEngine {
   public private(set) var isAdapterAttached = false
+  /// The adapter reports the gray power plug (status bit 0x04; unverified on hardware).
+  public private(set) var hasRumblePower = false
   /// Current state of ports 1–4 (index 0 is port 1).
   public private(set) var portStates: [PortState]
   /// Rumble currently requested for ports 1–4.
@@ -23,6 +49,8 @@ public actor BridgeEngine {
   private let transport: any AdapterTransport
   private var sinks: [any OutputSink]
   private var tracker: PortTracker
+  /// Calibration and dead-zone settings currently applied.
+  public var settings: CalibrationSettings { tracker.settings }
   private let latencyObserver: (@Sendable (Duration) -> Void)?
   private var consumer: Task<Void, Never>?
   private var started = false
@@ -127,6 +155,7 @@ public actor BridgeEngine {
         record("Bad report: \(error)")
         return
       }
+      hasRumblePower = report.hasRumblePower
       for portEvent in tracker.process(report) {
         await deliver(portEvent)
       }
@@ -143,6 +172,19 @@ public actor BridgeEngine {
     requested[port - 1] = on
     try await transport.setRumble(requested)
     rumble = requested
+  }
+
+  /// Applies new dead-zone and calibration settings to later reports. Existing port
+  /// calibrations are kept.
+  public func updateSettings(_ settings: CalibrationSettings) {
+    tracker.settings = settings
+  }
+
+  /// The current state in one value, for UIs that poll.
+  public func snapshot() -> EngineSnapshot {
+    EngineSnapshot(
+      isAdapterAttached: isAdapterAttached, hasRumblePower: hasRumblePower, ports: portStates,
+      rumble: rumble, reportsProcessed: reportsProcessed, lastError: errors.last)
   }
 
   /// Measures a new resting center for `port` from the next few reports.
@@ -168,6 +210,7 @@ public actor BridgeEngine {
 
   private func detach() async {
     isAdapterAttached = false
+    hasRumblePower = false
     rumble = Array(repeating: false, count: Self.portCount)
     await disconnectAllPorts()
   }

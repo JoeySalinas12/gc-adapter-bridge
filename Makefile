@@ -1,8 +1,8 @@
 # One-word commands for humans and Claude Code. See PLAN.md.
 SWIFT_FORMAT ?= swift format
-SOURCES      := Package.swift Sources Tests
+SOURCES      := Package.swift Sources Tests App/Sources
 
-.PHONY: build build-entitled test coverage lint format hw-test check bench ci
+.PHONY: build build-entitled test coverage lint format hw-test check bench ci app app-smoke app-run
 
 build:
 	swift build -Xswiftc -warnings-as-errors
@@ -38,3 +38,27 @@ bench:
 	swift run gcab bench --seconds 10 --json results/bench.json
 
 ci: lint build build-entitled test
+
+# Menu-bar app (Phase 6). The project is generated from project.yml and not checked in.
+APP_DERIVED := .build/xcode
+APP         := $(APP_DERIVED)/Build/Products/Debug/GCAdapterBridge.app
+
+app:
+	xcodegen generate --quiet
+	xcodebuild -project GCAdapterBridge.xcodeproj -scheme GCAdapterBridge -configuration Debug \
+		-derivedDataPath $(APP_DERIVED) -quiet build
+
+# Builds the app, runs it with --smoke-test (fake transport, ~3 s; the app writes the JSON
+# fresh each run and exits non-zero if it cannot) and checks the result, the
+# menu-bar-only flag and the hardened runtime.
+app-smoke: app
+	@mkdir -p results
+	$(APP)/Contents/MacOS/GCAdapterBridge --smoke-test --smoke-output results/smoke.json
+	@test "$$(plutil -extract ok raw results/smoke.json)" = true
+	@test "$$(plutil -extract LSUIElement raw $(APP)/Contents/Info.plist)" = true
+	@codesign -dv $(APP) 2>&1 | grep -q 'flags=.*runtime'
+	@echo "app-smoke: OK (smoke checks, LSUIElement, hardened runtime)"
+
+# Launches the built app normally (menu bar only, no Dock icon).
+app-run: app
+	open $(APP)

@@ -1,7 +1,7 @@
 import GCAdapterCore
 
-/// Output sinks (keyboard, virtual gamepad). Implemented in Phase 5.
-public enum OutputMode: String, CaseIterable, Sendable {
+/// Which output the bridge drives.
+public enum OutputMode: String, CaseIterable, Codable, Sendable {
   case off
   case keyboard
   case virtualGamepad

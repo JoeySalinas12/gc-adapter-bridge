@@ -61,6 +61,22 @@ Without the entitlement the CoreHID code is compiled out; `make build-entitled` 
 (parsed by a small descriptor parser in the tests), golden report bytes, encode/decode
 round trips and the sink's create/remove lifecycle across 100 hotplug cycles.
 
+## Menu-bar app (`make app-smoke`)
+
+The app's logic lives in `AppCore` (observable `AppModel`, settings, smoke test) and is
+unit-tested with `FakeTransport` and a recording key poster: mode switching, the
+Accessibility and entitlement gates, saved settings, sleep/wake key release and live
+settings changes. SwiftUI views live in `AppUI`; the Xcode project (generated from
+`project.yml`, not checked in) only adds `main.swift`.
+
+`make app-smoke` generates the project, builds the Debug app, runs
+`GCAdapterBridge --smoke-test --smoke-output results/smoke.json` (fake transport for 3 s,
+keyboard mode with a recording poster, no real key events) and then checks that
+`ok` is true, that `LSUIElement` is set (no Dock icon) and that the binary is signed with the
+hardened runtime. `make app-run` builds and opens the real app. Local builds are signed ad
+hoc, so macOS treats each rebuild as a new app for Accessibility: re-allow it after
+rebuilding if keyboard mode stops.
+
 ## Coverage targets
 
 Enforced by `scripts/coverage.sh`:

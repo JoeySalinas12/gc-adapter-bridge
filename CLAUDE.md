@@ -27,7 +27,8 @@ Testing strategy: docs/TESTING.md.
   `.xctest` bundle per test target).
 
 - Hardware tests and `gcab check` need the adapter attached; check `ioreg -r -c IOUSBHostDevice
-  -l | grep WUP-028` first (a sleeping dock makes it vanish). Pipe-safe logs:
+  -l | grep WUP-028` first (a sleeping dock makes it vanish). In zsh `log` is a builtin, so
+  call `/usr/bin/log`. Pipe-safe logs:
   `log show --last 5m --predicate 'subsystem == "GCAdapterBridge"'` (notice level).
 - No gray power plug on the dev setup: run `make check CHECK_FLAGS=--skip-rumble`.
 - `gcab keytest` posts real key events: the user runs it from Terminal.app (Terminal has
@@ -38,5 +39,5 @@ Testing strategy: docs/TESTING.md.
   real PID is registered.
 
 ## Commands
-make build | build-entitled | test | lint | format | coverage | ci | hw-test | check | bench | app-smoke
+make build | build-entitled | test | lint | format | coverage | ci | hw-test | check | bench | app | app-smoke | app-run
 swift run gcab probe | dump | record | run | rumble | check | bench | keytest | gc-probe
