@@ -51,11 +51,42 @@ Each 9-byte port block:
 
 ## Verified on macOS
 
-Test machine: Mac14,9, macOS 27.2.1 (build 26B131), Swift 6.4.2.
+Test machine: Mac14,9, macOS 27.2.1 (build 26B131), Swift 6.4.2. Adapter: official WUP-028
+(serial string `15/07/2014`, version `0x0100`), black plug only, one wired controller.
+Verified 2026-12-02 with `gcab probe`, `record` and `dump` (Phase 2).
 
 | Question | Answer |
 |---|---|
-| Start command variant | _pending (Phase 2)_ |
-| Input buffer length / first byte | _pending (Phase 2)_ |
-| Input Monitoring needed | _pending (Phase 2)_ |
-| Status byte, gray cable on / off | _pending (Phase 2)_ |
+| Start command variant | **Not settled.** Both variants (report ID `0x13` and report ID 0, payload `[0x13]`) return `kIOReturnSuccess`, but the adapter was already streaming before either was sent, even right after a replug. The Logi Options+ agent (relaunched by launchd) holds an `IOHIDLibUserClient` on the adapter, so either the adapter streams as soon as the host polls it, or another client started it. The transport sends report ID `0x13` on every attach; it is harmless when already streaming. |
+| Input buffer length / first byte | **38 bytes**, callback report ID `0x21`, byte 0 = `0x21`. Bytes 1–36 are the four 9-byte port blocks exactly as documented. Byte 37 is an extra trailing byte, always `0x21` in every capture so far. `kIOHIDMaxInputReportSizeKey` = 38. The parser must accept 38 bytes and ignore the trailer. |
+| Input Monitoring needed | **No.** `IOHIDCheckAccess(kIOHIDRequestTypeListenEvent)` reports *denied* for the process, yet `IOHIDDeviceOpen` succeeds (non-seized) and input reports arrive. No prompt was shown. |
+| Status byte, gray cable off | `0x10` for a wired controller (bit `0x04` clear), `0x00` for an empty port. **Gray cable on: not tested** (no gray cable available), so the `0x04` rumble-power bit is still unverified. |
+
+### Other observations
+
+- **Report rate is 62.5 Hz** (16.0 ms interval), not the ~125 Hz often quoted. Measured over
+  thousands of reports with a 0.1 ms spread.
+- Device properties: usage page `0x05` / usage `0x00`, max output report 6, max feature 1,
+  transport USB.
+- Button bits match the table above exactly. The high nibble of buttons byte 2 stayed `0`.
+- L/R digital bits set only near the end of travel: L at analog ≥ ~229, R at ≥ ~236 on
+  this controller.
+- Sticks at rest: main (130, 115), C (121, 109), with ±1–2 jitter. Full circles reach about
+  110–112 units from rest in all 8 directions; main stick range x [25, 228], y [15, 224].
+- Triggers rest at about L 22 / R 31 and reach about 234 / 239.
+- Hotplug: the status byte switches between `0x10` and `0x00` within one report of
+  plugging and unplugging a controller; other ports are unaffected.
+
+### Fixtures (`Tests/Fixtures/`)
+
+| File | What was done |
+|---|---|
+| `p1_wired_idle` | Controller in port 1, hands off, 3 s |
+| `p1_buttons_each` | A, B, X, Y, D-Left, D-Right, D-Down, D-Up, Start, Z, R (click), L (click), one per 2 s prompt. Contains one 80 ms D-Left + D-Up overlap while rolling between D-pad directions. |
+| `p1_main_stick_circle` | Main stick slow circles against the rim, clockwise then counter-clockwise |
+| `p1_cstick_circle` | Same for the C-stick |
+| `p1_triggers_sweep` | L slow squeeze to click and release, then R |
+| `ports_hotplug` | One controller moved port 1 → 2 → 3 → 4 → 1, unplugged between each |
+| `no_gray_cable_idle` | Hands off, black plug only, 3 s |
+
+Not recorded: `gray_cable_idle` (no gray cable), `wavebird_*` (no WaveBird).
