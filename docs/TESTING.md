@@ -47,6 +47,11 @@ Needs the Accessibility permission for the app that launches it (run from Termin
 Keys are only posted while the keytest window is focused. Results go to
 `results/keytest.json` after every step; `--only "D-Down,Z"` reruns selected steps.
 
+Last run (2026-12-02, default profile, port 1): 19/20 on the full pass, the one failure
+being D-Down receiving D-Left's key (a thumb roll on the D-pad, not a mapping fault);
+`--only D-Down` then passed. `gcab run --sink keyboard` was also tried in a real game
+with no stuck or laggy inputs reported.
+
 Key-event golden snapshots for every fixture live in `Tests/Fixtures/snapshots/keyboard/`.
 
 ## Virtual gamepad (Phase 5B, runs in Phase 8)
