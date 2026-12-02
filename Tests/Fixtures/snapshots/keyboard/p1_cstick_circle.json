@@ -1,0 +1,22 @@
+[
+{"t_ms": 4783.9, "key": 38, "down": true},
+{"t_ms": 4799.7, "key": 38, "down": false},
+{"t_ms": 4799.7, "key": 34, "down": true},
+{"t_ms": 4895.9, "key": 34, "down": false},
+{"t_ms": 4895.9, "key": 38, "down": true},
+{"t_ms": 5519.7, "key": 38, "down": false},
+{"t_ms": 5519.7, "key": 40, "down": true},
+{"t_ms": 5951.7, "key": 40, "down": false},
+{"t_ms": 5951.7, "key": 37, "down": true},
+{"t_ms": 6895.6, "key": 37, "down": false},
+{"t_ms": 6895.6, "key": 34, "down": true},
+{"t_ms": 8975.4, "key": 34, "down": false},
+{"t_ms": 8975.4, "key": 37, "down": true},
+{"t_ms": 9615.7, "key": 37, "down": false},
+{"t_ms": 9615.7, "key": 40, "down": true},
+{"t_ms": 10207.5, "key": 40, "down": false},
+{"t_ms": 10207.5, "key": 38, "down": true},
+{"t_ms": 10623.5, "key": 38, "down": false},
+{"t_ms": 10623.5, "key": 34, "down": true},
+{"t_ms": 12511.4, "key": 34, "down": false}
+]
