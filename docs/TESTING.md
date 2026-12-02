@@ -39,6 +39,23 @@ Golden snapshots live in `Tests/Fixtures/snapshots/`. Regenerate with
 `GCAB_UPDATE_SNAPSHOTS=1 swift test`, only for intended behaviour changes, and say so in
 the commit message.
 
+## Keyboard mode (`gcab keytest`)
+
+Drives adapter → engine → KeyboardSink → CGEvent and checks which keys a focused window
+receives: 12 buttons plus 4 directions on each stick (20 steps with the default profile).
+Needs the Accessibility permission for the app that launches it (run from Terminal.app).
+Keys are only posted while the keytest window is focused. Results go to
+`results/keytest.json` after every step; `--only "D-Down,Z"` reruns selected steps.
+
+Key-event golden snapshots for every fixture live in `Tests/Fixtures/snapshots/keyboard/`.
+
+## Virtual gamepad (Phase 5B, runs in Phase 8)
+
+Without the entitlement the CoreHID code is compiled out; `make build-entitled` (part of
+`make ci`) compiles it with `-DVIRTUAL_HID_ENTITLED`. Tests cover the HID report descriptor
+(parsed by a small descriptor parser in the tests), golden report bytes, encode/decode
+round trips and the sink's create/remove lifecycle across 100 hotplug cycles.
+
 ## Coverage targets
 
 Enforced by `scripts/coverage.sh`:

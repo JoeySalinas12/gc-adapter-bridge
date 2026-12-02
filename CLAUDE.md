@@ -30,7 +30,13 @@ Testing strategy: docs/TESTING.md.
   -l | grep WUP-028` first (a sleeping dock makes it vanish). Pipe-safe logs:
   `log show --last 5m --predicate 'subsystem == "GCAdapterBridge"'` (notice level).
 - No gray power plug on the dev setup: run `make check CHECK_FLAGS=--skip-rumble`.
+- `gcab keytest` posts real key events: the user runs it from Terminal.app (Terminal has
+  Accessibility). Do not run it from Claude's own terminal, which would ask macOS to grant
+  the Claude app Accessibility. Read `results/keytest.json` afterwards; `--only D-Down` reruns steps.
+- Virtual gamepad code is behind `#if VIRTUAL_HID_ENTITLED`; `make build-entitled` must
+  keep compiling it. Generic profile uses the pid.codes test VID/PID 0x1209:0x0001 until a
+  real PID is registered.
 
 ## Commands
-make build | test | lint | format | coverage | ci | hw-test | check | bench | app-smoke
+make build | build-entitled | test | lint | format | coverage | ci | hw-test | check | bench | app-smoke
 swift run gcab probe | dump | record | run | rumble | check | bench | keytest | gc-probe
