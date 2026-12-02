@@ -1,0 +1,6 @@
+.build/
+.swiftpm/
+results/
+*.xcodeproj
+DerivedData/
+.DS_Store

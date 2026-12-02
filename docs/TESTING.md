@@ -1,0 +1,73 @@
+# Testing and validation
+
+| Layer | Tool | What Claude Code can do on its own | Needs a human |
+|---|---|---|---|
+| Unit | **Swift Testing** (`import Testing`) via `swift test` | Write and run all of it | — |
+| Fixture / golden | Recorded `.jsonl` captures replayed through the parser | Replay, diff, regenerate snapshots | Make the recordings |
+| Property-based | Seeded random 37-byte reports | Fuzz the parser: no crashes, outputs in range | — |
+| Lint / format | `swift format lint --strict` | Run and fix | — |
+| Static | `swift build -Xswiftc -warnings-as-errors`, strict concurrency | Run and fix | — |
+| Hardware-in-the-loop | `gcab check` interactive script plus `HardwareTests` (`GCAB_HARDWARE=1`) | Launch the run, read the JSON results | Press the buttons it asks for |
+| Latency | `gcab bench` | Run it and compare to budget | Adapter plugged in |
+| App UI | Launch-smoke test, screenshots | Build, launch, check the log | Glance at the menu |
+| Compatibility | Manual matrix in `docs/COMPATIBILITY.md` | Prepare the checklist, record results | Play each game |
+| CI | GitHub Actions `macos-15` runner | Push, read CI logs with `gh run view` | — |
+
+## Commands
+
+```
+make ci         # lint + build (warnings as errors) + test
+make coverage   # tests with coverage, then per-target thresholds
+make hw-test    # HardwareTests with GCAB_HARDWARE=1 (adapter plugged in)
+make check      # interactive hardware check on port 1
+```
+
+## Fixture format (`Tests/Fixtures/*.jsonl`)
+
+One line per report:
+
+```json
+{"t_ms": 12.4, "len": 37, "hex": "21 14 01 00 80 80 80 80 1a 1c 00 ..."}
+```
+
+Name files after what was done, e.g. `p1_wired_idle.jsonl`, `p1_a_b_x_y.jsonl`,
+`p1_full_stick_circle.jsonl`, `p2_wavebird_connect.jsonl`, `all_ports_unplug_replug.jsonl`,
+`p1_triggers_sweep.jsonl`.
+
+Golden snapshots live in `Tests/Fixtures/snapshots/`. Regenerate with
+`GCAB_UPDATE_SNAPSHOTS=1 swift test`, only for intended behaviour changes, and say so in
+the commit message.
+
+## Coverage targets
+
+Enforced by `scripts/coverage.sh`:
+
+- `GCAdapterCore`: **≥ 95%** line coverage.
+- `GCOutputs` mapping logic: **≥ 90%**.
+- Transport (`GCAdapterHID`) and app: reported only; covered by hardware and smoke checks.
+
+## Hardware check (`gcab check`)
+
+An interactive, scripted test:
+
+```
+$ gcab check --port 1 --json results/check-p1.json
+[1/14] Press and hold A on port 1 ...      ✅ (A only, 180 ms)
+[2/14] Press and hold B on port 1 ...      ✅
+...
+[12/14] Rotate the main stick a full circle ✅ range x:[22,231] y:[19,234]
+[13/14] Fully press L, then release         ✅ L analog peak 231, digital click seen
+[14/14] Rumble test: did port 1 vibrate? (y/n) y ✅
+```
+
+- Each step times out after 15 s (counts as a fail, not a hang).
+- It writes a JSON summary that decides whether the phase passes.
+- It checks that **only** the expected input changed (catches wrong bitmasks).
+
+## Latency budget (`gcab bench`)
+
+- Measures the time from a report arriving to the output sink being called, over 10 s.
+- Budget: **p99 < 1 ms** for processing. The adapter's own interval is about 8 ms at its
+  default 125 Hz.
+- Also reports the actual report rate, to confirm the adapter streams at the expected
+  interval.
