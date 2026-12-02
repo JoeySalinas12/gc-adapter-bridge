@@ -1,16 +1,180 @@
+import Foundation
 import GCAdapterCore
 import GCAdapterHID
 import GCOutputs
 
-/// Wires transport -> core -> sinks. Implemented in Phase 4.
-public actor BridgeEngine {
-  public private(set) var outputMode: OutputMode
+public enum BridgeEngineError: Error, Equatable, Sendable {
+  case invalidPort(Int)
+}
 
-  public init(outputMode: OutputMode = .off) {
-    self.outputMode = outputMode
+/// Wires transport → parser → tracker → sinks and owns the adapter's lifecycle.
+/// Survives the adapter being unplugged and replugged.
+public actor BridgeEngine {
+  public private(set) var isAdapterAttached = false
+  /// Current state of ports 1–4 (index 0 is port 1).
+  public private(set) var portStates: [PortState]
+  /// Rumble currently requested for ports 1–4.
+  public private(set) var rumble: [Bool]
+  /// Recent recoverable problems (bad reports, transport errors), oldest first.
+  public private(set) var errors: [String] = []
+  /// Reports successfully parsed since start.
+  public private(set) var reportsProcessed = 0
+
+  private let transport: any AdapterTransport
+  private var sinks: [any OutputSink]
+  private var tracker: PortTracker
+  private let latencyObserver: (@Sendable (Duration) -> Void)?
+  private var consumer: Task<Void, Never>?
+  private var started = false
+  private var stopped = false
+
+  private static let portCount = AdapterIdentity.portCount
+  private static let maxErrors = 50
+
+  /// - Parameter latencyObserver: called after each report with the time from its arrival
+  ///   to the last sink returning (used by `gcab bench`).
+  public init(
+    transport: any AdapterTransport, sinks: [any OutputSink] = [],
+    settings: CalibrationSettings = CalibrationSettings(),
+    latencyObserver: (@Sendable (Duration) -> Void)? = nil
+  ) {
+    self.transport = transport
+    self.sinks = sinks
+    self.tracker = PortTracker(settings: settings)
+    self.latencyObserver = latencyObserver
+    self.portStates = Array(repeating: PortState(), count: Self.portCount)
+    self.rumble = Array(repeating: false, count: Self.portCount)
   }
 
-  public func setOutputMode(_ mode: OutputMode) {
-    outputMode = mode
+  /// Starts the transport and begins processing its events. Calling it again does nothing.
+  public func start() async throws {
+    guard !started else { return }
+    started = true
+    let events = transport.events
+    consumer = Task {
+      for await event in events {
+        await self.process(event)
+      }
+    }
+    try await transport.start()
+  }
+
+  /// Turns rumble off, tells sinks every port disconnected, and stops the transport.
+  public func stop() async {
+    guard started, !stopped else { return }
+    stopped = true
+    if isAdapterAttached {
+      try? await transport.setRumble(Array(repeating: false, count: Self.portCount))
+    }
+    rumble = Array(repeating: false, count: Self.portCount)
+    await disconnectAllPorts()
+    await transport.stop()
+    await consumer?.value
+  }
+
+  /// Waits until the transport's event stream finishes.
+  public func waitUntilFinished() async {
+    await consumer?.value
+  }
+
+  /// Waits (up to `timeout`) until at least `reports` reports have been processed.
+  public func waitUntilProcessed(reports: Int, timeout: Duration = .seconds(2)) async {
+    let deadline = ContinuousClock.now + timeout
+    while reportsProcessed < reports, ContinuousClock.now < deadline {
+      try? await Task.sleep(for: .milliseconds(1))
+    }
+  }
+
+  /// Replaces the output sinks. Old sinks are told every connected port went away and new
+  /// sinks are told about every connected port and its current state.
+  public func setSinks(_ newSinks: [any OutputSink]) async {
+    await disconnectAllPorts(keepingState: true)
+    sinks = newSinks
+    for (index, state) in portStates.enumerated() where state.connection != .none {
+      for sink in sinks {
+        await sink.portConnected(index + 1, state.connection)
+        await sink.update(index + 1, state)
+      }
+    }
+  }
+
+  /// Handles one transport event. Normally called by the engine's own consumer task.
+  public func process(_ event: TransportEvent) async {
+    switch event {
+    case .attached:
+      if isAdapterAttached { await detach() }
+      isAdapterAttached = true
+      tracker = PortTracker(settings: tracker.settings)
+    case .detached:
+      await detach()
+    case .error(let message):
+      record(message)
+    case .report(let bytes, let receivedAt):
+      let report: AdapterReport
+      do {
+        report = try ReportParser.parse(bytes)
+      } catch {
+        record("Bad report: \(error)")
+        return
+      }
+      reportsProcessed += 1
+      for portEvent in tracker.process(report) {
+        await deliver(portEvent)
+      }
+      portStates = tracker.states
+      latencyObserver?(ContinuousClock.now - receivedAt)
+    }
+  }
+
+  /// Turns rumble on or off for `port` (1–4).
+  public func setRumble(port: Int, on: Bool) async throws {
+    guard (1...Self.portCount).contains(port) else { throw BridgeEngineError.invalidPort(port) }
+    var requested = rumble
+    requested[port - 1] = on
+    try await transport.setRumble(requested)
+    rumble = requested
+  }
+
+  /// Measures a new resting center for `port` from the next few reports.
+  public func recalibrate(port: Int) {
+    tracker.recalibrate(port: port)
+  }
+
+  // MARK: - Private
+
+  private func deliver(_ event: PortEvent) async {
+    switch event {
+    case .connected(let port, let type):
+      for sink in sinks { await sink.portConnected(port, type) }
+    case .disconnected(let port):
+      for sink in sinks { await sink.portDisconnected(port) }
+      if rumble[port - 1] {
+        try? await setRumble(port: port, on: false)
+      }
+    case .changed(let port, let state):
+      for sink in sinks { await sink.update(port, state) }
+    }
+  }
+
+  private func detach() async {
+    isAdapterAttached = false
+    rumble = Array(repeating: false, count: Self.portCount)
+    await disconnectAllPorts()
+  }
+
+  /// Tells sinks every connected port went away. Unless `keepingState`, also resets the
+  /// tracker and port states.
+  private func disconnectAllPorts(keepingState: Bool = false) async {
+    for (index, state) in portStates.enumerated() where state.connection != .none {
+      for sink in sinks { await sink.portDisconnected(index + 1) }
+    }
+    guard !keepingState else { return }
+    tracker = PortTracker(settings: tracker.settings)
+    portStates = tracker.states
+  }
+
+  private func record(_ message: String) {
+    errors.append(message)
+    if errors.count > Self.maxErrors { errors.removeFirst(errors.count - Self.maxErrors) }
   }
 }

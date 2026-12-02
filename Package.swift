@@ -47,18 +47,18 @@ let package = Package(
     ),
     .testTarget(
       name: "GCOutputsTests",
-      dependencies: ["GCOutputs"],
+      dependencies: ["GCOutputs", "GCAdapterCore"],
       swiftSettings: strictSettings
     ),
     .testTarget(
       name: "BridgeEngineTests",
-      dependencies: ["BridgeEngine"],
+      dependencies: ["BridgeEngine", "GCAdapterCore", "GCAdapterHID", "GCOutputs"],
       swiftSettings: strictSettings
     ),
     // Skipped unless GCAB_HARDWARE=1.
     .testTarget(
       name: "HardwareTests",
-      dependencies: ["GCAdapterHID"],
+      dependencies: ["GCAdapterHID", "GCAdapterCore"],
       swiftSettings: strictSettings
     ),
   ]
