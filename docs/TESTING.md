@@ -119,3 +119,23 @@ $ gcab check --port 1 --json results/check-p1.json
   default 125 Hz.
 - Also reports the actual report rate, to confirm the adapter streams at the expected
   interval.
+
+## Release (`make release`, Phase 7)
+
+Run `make release` from Terminal.app: macOS must be able to ask before codesign uses the
+signing key (from a background process it fails with `errSecInternalComponent`).
+`make release-dry-run` needs no credentials and uses its own folders, so it is safe to
+run while a real release waits on Apple.
+
+v0.1.0 (3 December 2026), `results/release-checks.txt`:
+
+```
+[pass] codesign --verify --deep --strict     valid on disk, satisfies its Designated Requirement
+[pass] spctl --assess (app)                  accepted, source=Notarized Developer ID
+[pass] entitlements and hardened runtime     com.apple.security.device.usb; flags=0x10000(runtime)
+[pass] spctl --assess DMG                    accepted, source=Notarized Developer ID
+```
+
+- The account's first notarization took about 16 hours; the DMG, right after, took minutes.
+- The DMG was signed by hand from Terminal.app after the unattended run hit
+  `errSecInternalComponent` at that step. The script now says what to do when that happens.

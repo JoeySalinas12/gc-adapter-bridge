@@ -64,10 +64,12 @@ app-run: app
 	open $(APP)
 
 # Signed, notarized app and DMG (needs the Developer ID certificate and the "gcab-notary"
-# keychain profile; see PLAN.md Phase 7). Checks land in results/release-checks.txt.
+# keychain profile; see PLAN.md Phase 7). Run it from Terminal.app so macOS can ask before
+# codesign uses the key. Checks land in results/release-checks.txt.
 release:
 	scripts/release.sh
 
-# Same pipeline, ad hoc signed and not notarized: no credentials needed.
+# Same pipeline, ad hoc signed and not notarized: no credentials needed. Its own folders
+# (.build/release-dry-run, results/release-dry-run-checks.txt), safe beside a real release.
 release-dry-run:
 	scripts/release.sh --dry-run

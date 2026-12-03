@@ -6,6 +6,9 @@
 #   scripts/release.sh --dry-run  ad hoc signed, no notarization: exercises the archive,
 #                                 DMG and checks without any credentials
 #
+# Run the full release from Terminal.app: macOS asks there before codesign may use the
+# signing key. From a background process it fails with errSecInternalComponent instead.
+#
 # Credentials never pass through this script: notarytool reads them from the keychain
 # profile, which the developer creates themselves (see PLAN.md, Phase 7).
 # Output goes to .build/release/; the check results to results/release-checks.txt.
@@ -20,13 +23,17 @@ NOTARY_PROFILE="gcab-notary"
 TEAM_ID="9V2999T4R5"
 APP_NAME="GCAdapterBridge"
 VERSION="$(sed -n 's/^ *MARKETING_VERSION: *"\(.*\)"/\1/p' project.yml)"
+# The dry run has its own folder: it empties its output folder first, and must never
+# delete a real release that is still waiting on Apple.
 OUT=".build/release"
+[[ $DRY_RUN == 1 ]] && OUT=".build/release-dry-run"
 ARCHIVE="$OUT/$APP_NAME.xcarchive"
 EXPORT="$OUT/export"
 APP="$EXPORT/$APP_NAME.app"
 ZIP="$OUT/$APP_NAME-$VERSION.zip"
 DMG="$OUT/$APP_NAME-$VERSION.dmg"
 CHECKS="results/release-checks.txt"
+[[ $DRY_RUN == 1 ]] && CHECKS="results/release-dry-run-checks.txt"
 # The only entitlement a release may carry. In particular never
 # com.apple.developer.hid.virtual.device (that is the Release-Entitled configuration).
 EXPECTED_ENTITLEMENTS="com.apple.security.device.usb"
@@ -41,30 +48,33 @@ find "$OUT" -mindepth 1 -maxdepth 1 -exec rm -rf {} +
 
 IDENTITY="-"
 if [[ $DRY_RUN == 0 ]]; then
-  # The certificate's name only (no key material is read).
+  # Pick the certificate by its SHA-1 fingerprint (public; no key material is read), so a
+  # duplicate certificate with the same name cannot make signing ambiguous.
   IDENTITY="$(security find-identity -v -p codesigning \
-    | sed -n "s/.*\"\(Developer ID Application: .*($TEAM_ID)\)\"/\1/p" | head -1)"
+    | sed -n "s/^ *[0-9]*) \([0-9A-F]\{40\}\) \"Developer ID Application: .*($TEAM_ID)\"/\1/p" \
+    | head -1)"
   [[ -n "$IDENTITY" ]] \
     || fail "no 'Developer ID Application' certificate for team $TEAM_ID in the keychain"
 fi
 
 step "Generate project and archive"
 xcodegen generate --quiet
-SIGN_OVERRIDES=()
-if [[ $DRY_RUN == 1 ]]; then
-  SIGN_OVERRIDES=(CODE_SIGN_IDENTITY=- DEVELOPMENT_TEAM= "OTHER_CODE_SIGN_FLAGS=--options=runtime")
-fi
+# Archive signed ad hoc; the app is re-signed below with the chosen identity. It is one
+# self-contained binary (the Swift package is linked statically), so one codesign covers it.
 xcodebuild -project "$APP_NAME.xcodeproj" -scheme "$APP_NAME" -configuration Release \
-  -archivePath "$ARCHIVE" -quiet archive "${SIGN_OVERRIDES[@]}"
+  -archivePath "$ARCHIVE" -quiet archive \
+  CODE_SIGN_IDENTITY=- DEVELOPMENT_TEAM= "OTHER_CODE_SIGN_FLAGS=--options=runtime"
 
-step "Export"
-if [[ $DRY_RUN == 1 ]]; then
-  mkdir -p "$EXPORT"
-  ditto "$ARCHIVE/Products/Applications/$APP_NAME.app" "$APP"
-else
-  xcodebuild -exportArchive -archivePath "$ARCHIVE" -exportPath "$EXPORT" \
-    -exportOptionsPlist scripts/ExportOptions.plist -quiet
-fi
+step "Sign"
+mkdir -p "$EXPORT"
+ditto "$ARCHIVE/Products/Applications/$APP_NAME.app" "$APP"
+[[ -z "$(ls -A "$APP/Contents/Frameworks" 2>/dev/null)" ]] \
+  || fail "the app now embeds frameworks; sign them first (inside-out) before shipping"
+TIMESTAMP=(--timestamp)
+[[ $DRY_RUN == 1 ]] && TIMESTAMP=()
+KEY_HINT="codesign could not use the signing key (errSecInternalComponent means macOS could not ask you: run this from Terminal.app and choose Always Allow)"
+codesign --force --sign "$IDENTITY" --options runtime ${TIMESTAMP[@]+"${TIMESTAMP[@]}"} \
+  --entitlements App/GCAdapterBridge.entitlements "$APP" || fail "$KEY_HINT"
 
 notarize() {  # $1 = file to submit
   xcrun notarytool submit "$1" --keychain-profile "$NOTARY_PROFILE" --wait \
@@ -91,7 +101,7 @@ hdiutil create -quiet -volname "GameCube Adapter Bridge" -srcfolder "$STAGE" -ov
 
 if [[ $DRY_RUN == 0 ]]; then
   step "Sign and notarize the DMG"
-  codesign --sign "$IDENTITY" --timestamp "$DMG"
+  codesign --sign "$IDENTITY" --timestamp "$DMG" || fail "$KEY_HINT"
   notarize "$DMG"
   xcrun stapler staple "$DMG"
 fi
