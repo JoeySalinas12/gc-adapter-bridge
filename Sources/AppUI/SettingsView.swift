@@ -24,13 +24,20 @@ struct GeneralSettings: View {
   let model: AppModel
   @State private var launchAtLogin = SMAppService.mainApp.status == .enabled
   @State private var loginMessage: String?
+  private let loginUnavailableReason: String? = {
+    if case .unavailable(let reason) = LaunchAtLogin.current { return reason }
+    return nil
+  }()
 
   var body: some View {
     Form {
       Section("Startup") {
         Toggle("Launch at login", isOn: $launchAtLogin)
           .onChange(of: launchAtLogin) { _, on in setLaunchAtLogin(on) }
-        if let loginMessage {
+          .disabled(loginUnavailableReason != nil)
+        if let loginUnavailableReason {
+          Text(loginUnavailableReason).font(.caption).foregroundStyle(.secondary)
+        } else if let loginMessage {
           Text(loginMessage).font(.caption).foregroundStyle(.secondary)
         }
       }
@@ -66,6 +73,7 @@ struct GeneralSettings: View {
   private func open(_ url: URL) { NSWorkspace.shared.open(url) }
 
   private func setLaunchAtLogin(_ on: Bool) {
+    guard loginUnavailableReason == nil else { return }
     do {
       if on { try SMAppService.mainApp.register() } else { try SMAppService.mainApp.unregister() }
       loginMessage = nil
